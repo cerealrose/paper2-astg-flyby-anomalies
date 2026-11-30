@@ -48,18 +48,6 @@
       "relation": "isReferencedBy",
       "resource_type": "publication-preprint",
       "scheme": "doi"
-    },
-    {
-      "identifier": "https://github.com/cerealrose/paper1-astg-flyby-foundation",
-      "relation": "isRelatedTo",
-      "resource_type": "software",
-      "scheme": "url"
-    },
-    {
-      "identifier": "https://github.com/cerealrose/paper3-astg-flyby-prediction",
-      "relation": "isRelatedTo",
-      "resource_type": "software",
-      "scheme": "url"
     }
   ]
 }
