@@ -8,6 +8,8 @@ P. A. Nesvinga<sup>1,2</sup>, B. C. Jones<sup>3</sup> and G. G. Nyambuya<sup>1,2
 
 Data and code for the second paper of the series. Preprint: [doi:10.5281/zenodo.24695225](https://doi.org/10.5281/zenodo.24695225)
 (Zenodo, 30 November 2026), to be submitted to *Advances in Space Research*.
+Code archived with the release [`v2.0`](https://github.com/cerealrose/paper2-astg-flyby-anomalies/releases/tag/v2.0) (commit `006694b`):
+[doi:10.5281/zenodo.24698542](https://doi.org/10.5281/zenodo.24698542) (Zenodo, 30 November 2026).
 
 The paper treats the three Earth flybys left outside the clean determination of the length of the phenomenological law
 ΔV<sub>p</sub>/V<sub>p</sub> = (L/p<sub>s</sub>) Δcos δ of the first paper (L = 17.3 ± 2.6 m, intrinsic scatter 58%):
@@ -91,10 +93,10 @@ Inputs and settings of the scripts:
 
 ## Companion papers
 
-| Paper | Preprint | Repository |
-|---|---|---|
-| Application of the ASTG-Model to Earth Flyby Encounters: Plausible Origins and Velocity Anomalies | [10.5281/zenodo.24694754](https://doi.org/10.5281/zenodo.24694754) | [paper1-astg-flyby-foundation](https://github.com/cerealrose/paper1-astg-flyby-foundation) |
-| Application of the ASTG-Model to Earth Flyby Encounters: On a Pre-Flyby Predictive Test of the ASTG | [10.5281/zenodo.24695460](https://doi.org/10.5281/zenodo.24695460) | [paper3-astg-flyby-prediction](https://github.com/cerealrose/paper3-astg-flyby-prediction) |
+| Paper | Preprint | Code | Repository |
+|---|---|---|---|
+| Application of the ASTG-Model to Earth Flyby Encounters: Plausible Origins and Velocity Anomalies | [10.5281/zenodo.24694754](https://doi.org/10.5281/zenodo.24694754) | [10.5281/zenodo.24698495](https://doi.org/10.5281/zenodo.24698495) | [paper1-astg-flyby-foundation](https://github.com/cerealrose/paper1-astg-flyby-foundation) |
+| Application of the ASTG-Model to Earth Flyby Encounters: On a Pre-Flyby Predictive Test of the ASTG | [10.5281/zenodo.24695460](https://doi.org/10.5281/zenodo.24695460) | [10.5281/zenodo.24698003](https://doi.org/10.5281/zenodo.24698003) | [paper3-astg-flyby-prediction](https://github.com/cerealrose/paper3-astg-flyby-prediction) |
 
 ## Earlier versions
 
