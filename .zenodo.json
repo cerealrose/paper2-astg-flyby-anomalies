@@ -3,7 +3,7 @@
   "upload_type": "software",
   "version": "2.0",
   "language": "eng",
-  "license": "MIT",
+  "license": "mit",
   "description": "Data and code for the second paper of the series: the forward drag model of the Galileo II encounter, the Cassini refit, the Juno prediction, covariance analysis and candidate mechanisms, the four selection rules with their likelihoods and look-elsewhere correction, and the refit with the corrected encounters. Code under the MIT licence; data files and figures under CC BY 4.0 (see LICENSE). Preprint: https://doi.org/10.5281/zenodo.24695225",
   "creators": [
     {
