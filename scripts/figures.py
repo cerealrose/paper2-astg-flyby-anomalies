@@ -1,8 +1,10 @@
 """Figures 1 to 3 of the paper, written to ../figures/.
   fig1.png        (a) projected area of the Galileo orbiter by component at the perigee angle; (b) drag impulse,
-                  measured change at perigee and residual against the ASTG prediction (Section 2)
+                  measured change at perigee and residual against the prediction of the law (Section 2); dark bands
+                  span the area and drag-coefficient range, light bands add a 15% density error
   fig2_juno.png   available suppression from each candidate at the Juno geometry (Section 5)
-  fig3_refit.png  observed against predicted perigee anomaly and residuals, before and after correction (Section 7)
+  fig3_refit.png  observed against predicted perigee anomaly and residuals, before and after correction, all at
+                  L = 17.3 m (Section 7)
 No quantity in Figure 1 is fitted to the observed anomaly."""
 import os
 import numpy as np
@@ -13,8 +15,8 @@ import astg
 from galileo_projected_area import components, hga_disc_area
 from galileo_drag import geometry, density_profile, drag_cases, residual
 from juno_candidates import table6
-from refit import refit, table9
-from selection_rule import null_deviations
+import law
+from refit import table11
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, 'figures')
 plt.rcParams.update({'font.family': 'sans-serif', 'font.sans-serif': ['DejaVu Sans'], 'font.size': 11,
@@ -39,32 +41,43 @@ def figure1():
     a.set_xlabel(r'projected area at perigee, $\alpha=%.0f^{\circ}$ (m$^2$)' % g['alpha_perigee'])
     a.set_title('(a) Galileo at GEGA2, component areas', fontsize=11)
     a = ax[1]
-    bars = [('drag, this work\n(%.1f to %.1f m$^2$)' % (cases['lower']['area'], cases['upper']['area']),
-             cases['central']['dv'], cases['upper']['dv'], cases['lower']['dv'], BLUE),
-            ('measured, Anderson et al.\n(2008), at perigee', r['measured'], r['measured'] - r['sigma_measured'],
-             r['measured'] + r['sigma_measured'], '0.35'),
-            ('residual,\nmeasured minus drag', r['residual'], r['low'], r['high'], '#2e7d32')]
+    d15 = r['by_density'][0.15]
+    bars = [('drag, this work\n(%.1f to %.1f m$^2$)' % (cases['lower']['area'], cases['upper']['area']), r['central'],
+             (cases['upper']['dv'], cases['lower']['dv']), d15['drag_range'][::-1], BLUE),
+            ('measured, Anderson et al.\n(2008), at perigee', r['measured'],
+             (r['measured'] - r['sigma_measured'], r['measured'] + r['sigma_measured']), None, '0.35'),
+            ('residual,\nmeasured minus drag', r['residual'], (r['measured'] - cases['lower']['dv'], r['measured'] - cases['upper']['dv']),
+             d15['residual_range'], '#2e7d32')]
     yy = np.arange(len(bars))[::-1]
-    for (lab, c, l, h, col), yv in zip(bars, yy):
-        a.plot([l, h], [yv, yv], color=col, lw=7, alpha=0.35, solid_capstyle='butt')
+    a.axvspan(r['law'] - r['sigma_law'], r['law'] + r['sigma_law'], color='0.88', lw=0)
+    for (lab, c, inner, outer, col), yv in zip(bars, yy):
+        if outer is not None:
+            a.plot(outer, [yv, yv], color=col, lw=7, alpha=0.15, solid_capstyle='butt')
+        a.plot(inner, [yv, yv], color=col, lw=7, alpha=0.45, solid_capstyle='butt')
         a.plot(c, yv, 'o', color=col, mec='k', mew=0.6, ms=8)
-    a.axvline(r['astg'], color='k', ls=':', lw=1.5); a.axvline(0, color='0.6', lw=0.8)
-    a.text(r['astg'] + 0.07, yy[0] + 0.45, 'ASTG law, $%.2f$' % r['astg'], fontsize=8, ha='left')
+    a.axvline(r['law'], color='k', ls=':', lw=1.5); a.axvline(0, color='0.6', lw=0.8)
+    a.text(r['law'] + 0.07, yy[0] + 0.5, 'law, $%.2f \\pm %.2f$' % (r['law'], r['sigma_law']), fontsize=8, ha='left')
     a.set_yticks(yy); a.set_yticklabels([b[0] for b in bars], fontsize=9); a.set_ylim(-0.6, 2.8)
-    a.set_xlim(-9.8, 4.6); a.set_xticks([-8, -6, -4, -2, 0, 2, 4]); a.set_xlabel(r'$\Delta V_p$  (mm s$^{-1}$)')
+    a.set_xlim(-11, 6); a.set_xticks([-10, -8, -6, -4, -2, 0, 2, 4, 6]); a.set_xlabel(r'$\Delta V_p$  (mm s$^{-1}$)')
     a.set_title('(b) drag and residual at perigee', fontsize=11)
     fig.tight_layout(); fig.savefig(os.path.join(OUT, 'fig1.png'), dpi=400); plt.close(fig)
 
 
 def figure2():
     rows, pred, need = table6()
-    # the l = 2 and spin entries are order-of-magnitude estimates, plotted at the nearest power of ten as in Table 6
+    # the l = 2 and spin entries are order-of-magnitude estimates, plotted at the nearest power of ten as in Table 6;
+    # the solar pressure lost in shadow at the upper end of its range
     oom = ('l = 2 multipole', 'Spacecraft spin')
-    shown = [(name, 10.0**np.round(np.log10(val)) if name in oom else val) for name, kind, val in rows if kind == 'suppression']
+    shown = []
+    for name, kind, val in rows:
+        if kind != 'suppression':
+            continue
+        v = max(val) if isinstance(val, tuple) else val
+        shown.append((name, 10.0**np.round(np.log10(v)) if name in oom else v))
     label = {'l = 2 multipole': r'$\ell=2$ multipole', 'Eclipse thermal recoil': 'eclipse thermal recoil',
-             'Atmospheric drag': 'atmospheric drag', 'Relativistic and classical': 'relativistic and classical',
-             'Spacecraft spin': 'spacecraft spin'}
-    fig, a = plt.subplots(figsize=(2800 / 400, 1400 / 400), dpi=400)
+             'Solar pressure lost in shadow': 'solar pressure lost\nin shadow', 'Atmospheric drag': 'atmospheric drag',
+             'Relativistic and classical': 'relativistic and classical', 'Spacecraft spin': 'spacecraft spin'}
+    fig, a = plt.subplots(figsize=(2800 / 400, 1550 / 400), dpi=400)
     yv = np.arange(len(shown))[::-1]
     a.barh(yv, [v for _, v in shown], color=BLUE, edgecolor='0.2', lw=0.5, height=0.55)
     a.axvline(need, color=RED, ls='--', lw=1.1); a.text(need * 1.09, yv[0] + 0.1, 'required\n%.2f' % need, color=RED, fontsize=8, va='center')
@@ -74,56 +87,54 @@ def figure2():
 
 
 def figure3():
-    fl = astg.load_flybys()
-    four, five, g = refit(fl)
-    L0, S0, L1, S1 = four['lam'], four['se'], five['lam'], five['se']
-    pred = lambda k, lam: astg.astg_dvp(fl[k], lam)
-    consistent = [k for k in ['Galileo I', 'NEAR', 'Rosetta I']] + \
-                 [r['spacecraft'] for r in null_deviations(fl) if r['z_law'] < 3]
-    t9 = {r['encounter']: r for r in table9(fl, four, five, g)}
-    treated = [('Galileo II', t9['Galileo II']['before'], t9['Galileo II']['after']), ('Cassini', t9['Cassini']['before'], t9['Cassini']['after'])]
-    fig, axs = plt.subplots(1, 2, figsize=(3840 / 400, 1750 / 400), dpi=400, gridspec_kw=dict(width_ratios=[1, 1.05]))
-    a = axs[0]; lo, hi = -6, 8.5
+    """All predictions use L = 17.3 m; error bars in (b) include the uncertainty of L and the intrinsic scatter."""
+    fl = astg.load_flybys(); p = law.parameters(); k_u = np.hypot(p['u'], p['f'])
+    pred = lambda k: law.predict(fl[k])[0]
+    others = ['Galileo I', 'NEAR', 'Rosetta I'] + [k for k in astg.NULLS if k != 'Juno']
+    t11 = {r['encounter']: r for r in table11(fl)}
+    treated = [(k, t11[k]['before'], t11[k]['after']) for k in ('Galileo II', 'Cassini')]
+    fig, axs = plt.subplots(1, 2, figsize=(3840 / 400, 1850 / 400), dpi=400, gridspec_kw=dict(width_ratios=[1, 1.05]))
+    a = axs[0]; lo, hi = -4, 8.5
     a.plot([lo, hi], [lo, hi], 'k--', lw=0.9, zorder=1); a.axhline(0, color='0.85', lw=0.7); a.axvline(0, color='0.85', lw=0.7)
-    for i, k in enumerate(consistent):
-        a.errorbar(pred(k, L1), fl[k]['dVp_mm_s'], yerr=fl[k]['sigma_dVp_mm_s'], fmt='o', color=DARK, ms=5, capsize=2, zorder=3,
-                   label='consistent in companion paper' if i == 0 else None)
-    a.annotate('NEAR', (pred('NEAR', L1), fl['NEAR']['dVp_mm_s']), xytext=(-36, 4), textcoords='offset points', fontsize=8)
-    a.annotate('Galileo I', (pred('Galileo I', L1), fl['Galileo I']['dVp_mm_s']), xytext=(8, 4), textcoords='offset points', fontsize=8)
-    a.annotate('Rosetta I', (pred('Rosetta I', L1), fl['Rosetta I']['dVp_mm_s']), xytext=(6, 4), textcoords='offset points', fontsize=8)
-    a.annotate('nulls', (0.15, 0.0), xytext=(-28, 12), textcoords='offset points', fontsize=8)
+    for i, k in enumerate(others):
+        a.errorbar(pred(k), fl[k]['dVp_mm_s'], yerr=fl[k]['sigma_dVp_mm_s'], fmt='o', color=DARK, ms=5, capsize=2, zorder=3,
+                   label='other encounters' if i == 0 else None)
+    a.annotate('NEAR', (pred('NEAR'), fl['NEAR']['dVp_mm_s']), xytext=(-46, 4), textcoords='offset points', fontsize=8)
+    a.annotate('Galileo I', (pred('Galileo I'), fl['Galileo I']['dVp_mm_s']), xytext=(10, 4), textcoords='offset points', fontsize=8)
+    a.annotate('Rosetta I', (pred('Rosetta I'), fl['Rosetta I']['dVp_mm_s']), xytext=(10, 4), textcoords='offset points', fontsize=8)
+    a.annotate('nulls', (-0.5, 0.0), xytext=(-18, 12), textcoords='offset points', fontsize=8)
     for k, (ob, sb), (oa, sa) in treated:
-        pb, pa = pred(k, L0), pred(k, L1)
-        a.errorbar(pb, ob, yerr=sb, fmt='s', mfc='white', mec=RED, ecolor=RED, ms=6, capsize=2, zorder=4,
+        pk = pred(k)
+        a.errorbar(pk, ob, yerr=sb, fmt='s', mfc='white', mec=RED, ecolor=RED, ms=6, capsize=2, zorder=4,
                    label='before correction' if k == 'Galileo II' else None)
-        a.errorbar(pa, oa, yerr=sa, fmt='s', color=RED, ms=6, capsize=2, zorder=5, label='after correction' if k == 'Galileo II' else None)
-        a.annotate('', xy=(pa, oa), xytext=(pb, ob), arrowprops=dict(arrowstyle='->', color=RED, lw=1.1), zorder=4)
-    a.annotate('Galileo II', (pred('Galileo II', L0), treated[0][1][0]), xytext=(8, -4), textcoords='offset points', fontsize=8, color=RED)
-    a.annotate('Cassini', (pred('Cassini', L0), treated[1][1][0]), xytext=(8, -10), textcoords='offset points', fontsize=8, color=RED)
-    pj = pred('Juno', L0)
-    a.errorbar(pj, 0.0, yerr=[[0], [0.2]], fmt='^', mfc='white', mec='k', ecolor='k', ms=7, capsize=2, zorder=5, label='Juno, before / after selection rule')
-    a.errorbar(0.0, 0.0, yerr=[[0], [0.2]], fmt='^', color='k', ms=7, capsize=2, zorder=6)
+        a.errorbar(pk, oa, yerr=sa, fmt='s', color=RED, ms=6, capsize=2, zorder=5, label='after correction' if k == 'Galileo II' else None)
+        a.annotate('', xy=(pk, oa), xytext=(pk, ob), arrowprops=dict(arrowstyle='->', color=RED, lw=1.1), zorder=4)
+    a.annotate('Galileo II', (pred('Galileo II'), t11['Galileo II']['after'][0]), xytext=(-40, 8), textcoords='offset points', fontsize=8, color=RED, ha='center')
+    a.annotate('Cassini', (pred('Cassini'), t11['Cassini']['before'][0]), xytext=(12, -12), textcoords='offset points', fontsize=8, color=RED)
+    pj = pred('Juno')
+    a.errorbar(pj, 0.0, yerr=0.2, fmt='^', mfc='white', mec='k', ecolor='k', ms=7, capsize=2, zorder=5, label='Juno, law / date or hemispheric rule')
+    a.errorbar(0.0, 0.0, yerr=0.2, fmt='^', color='k', ms=7, capsize=2, zorder=6)
     a.annotate('', xy=(0.05, 0.0), xytext=(pj - 0.05, 0.0), arrowprops=dict(arrowstyle='->', color='k', lw=1.0), zorder=5)
-    a.annotate('Juno', (pj, 0), xytext=(6, -12), textcoords='offset points', fontsize=8)
-    a.set_xlim(lo, hi); a.set_ylim(lo, hi); a.set_xlabel(r'ASTG prediction $\Delta V_p$ (mm s$^{-1}$)'); a.set_ylabel(r'observed $\Delta V_p$ (mm s$^{-1}$)')
+    a.annotate('Juno', (pj, 0), xytext=(6, -16), textcoords='offset points', fontsize=8)
+    a.set_xlim(lo, hi); a.set_ylim(lo, hi); a.set_xlabel(r'predicted $\Delta V_p$ (mm s$^{-1}$)'); a.set_ylabel(r'observed $\Delta V_p$ (mm s$^{-1}$)')
     a.set_title('(a) observed against predicted', fontsize=11); a.legend(frameon=False, fontsize=8, loc='upper left')
     b = axs[1]
-    names = consistent + ['Galileo II', 'Cassini', 'Juno']
+    names = others + ['Galileo II', 'Cassini', 'Juno']
     y = np.arange(len(names))[::-1]
-    for k, yy in zip(consistent, y):
-        p = pred(k, L1); e = np.hypot(fl[k]['sigma_dVp_mm_s'], abs(p) * S1 / L1)
-        b.errorbar(fl[k]['dVp_mm_s'] - p, yy, xerr=e, fmt='o', color=DARK, ms=5, capsize=2)
-    for (k, (ob, sb), (oa, sa)), yy in zip(treated, y[len(consistent):]):
-        pb, pa = pred(k, L0), pred(k, L1)
-        b.errorbar(ob - pb, yy + 0.18, xerr=np.hypot(sb, abs(pb) * S0 / L0), fmt='s', mfc='white', mec=RED, ecolor=RED, ms=6, capsize=2)
-        b.errorbar(oa - pa, yy - 0.18, xerr=np.hypot(sa, abs(pa) * S1 / L1), fmt='s', color=RED, ms=6, capsize=2)
-        b.annotate('', xy=(oa - pa, yy - 0.18), xytext=(ob - pb, yy + 0.18), arrowprops=dict(arrowstyle='->', color=RED, lw=1.0))
-    b.errorbar(0 - pj, y[-1] + 0.18, xerr=np.hypot(0.2, pj * S0 / L0), fmt='^', mfc='white', mec='k', ecolor='k', ms=7, capsize=2)
+    for k, yy in zip(others, y):
+        pk = pred(k)
+        b.errorbar(fl[k]['dVp_mm_s'] - pk, yy, xerr=np.hypot(fl[k]['sigma_dVp_mm_s'], k_u * pk), fmt='o', color=DARK, ms=5, capsize=2)
+    for (k, (ob, sb), (oa, sa)), yy in zip(treated, y[len(others):]):
+        pk = pred(k); e = k_u * abs(pk)
+        b.errorbar(ob - pk, yy + 0.18, xerr=np.hypot(sb, e), fmt='s', mfc='white', mec=RED, ecolor=RED, ms=6, capsize=2)
+        b.errorbar(oa - pk, yy - 0.18, xerr=np.hypot(sa, e), fmt='s', color=RED, ms=6, capsize=2)
+        b.annotate('', xy=(oa - pk, yy - 0.18), xytext=(ob - pk, yy + 0.18), arrowprops=dict(arrowstyle='->', color=RED, lw=1.0))
+    b.errorbar(0 - pj, y[-1] + 0.18, xerr=np.hypot(0.2, k_u * pj), fmt='^', mfc='white', mec='k', ecolor='k', ms=7, capsize=2)
     b.errorbar(0.0, y[-1] - 0.18, xerr=0.2, fmt='^', color='k', ms=7, capsize=2)
     b.annotate('', xy=(0.0, y[-1] - 0.18), xytext=(0 - pj, y[-1] + 0.18), arrowprops=dict(arrowstyle='->', color='k', lw=1.0))
     b.axvline(0, color='k', lw=0.9); b.set_yticks(y); b.set_yticklabels(names, fontsize=9)
-    b.axhline(y[len(consistent)] + 0.5, color='0.8', lw=0.8, ls=':')
-    b.set_xlabel(r'observed minus predicted (mm s$^{-1}$)'); b.set_title('(b) residuals by encounter', fontsize=11); b.set_xlim(-4.2, 6.2)
+    b.axhline(y[len(others)] + 0.5, color='0.8', lw=0.8, ls=':')
+    b.set_xlabel(r'observed minus predicted (mm s$^{-1}$)'); b.set_title('(b) residuals by encounter', fontsize=11); b.set_xlim(-6.5, 8)
     fig.tight_layout(); fig.savefig(os.path.join(OUT, 'fig3_refit.png'), dpi=400); plt.close(fig)
 
 

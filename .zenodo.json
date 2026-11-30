@@ -1,0 +1,65 @@
+{
+  "title": "Code and data for: A Drag Model for the Low-Perigee Galileo II Encounter and the Manoeuvre-Affected and Null Earth Gravity Assists",
+  "upload_type": "software",
+  "version": "2.0",
+  "language": "eng",
+  "license": "MIT",
+  "description": "Data and code for the second paper of the series: the forward drag model of the Galileo II encounter, the Cassini refit, the Juno prediction, covariance analysis and candidate mechanisms, the four selection rules with their likelihoods and look-elsewhere correction, and the refit with the corrected encounters. Code under the MIT licence; data files and figures under CC BY 4.0 (see LICENSE). Preprint: https://doi.org/10.5281/zenodo.24695225",
+  "creators": [
+    {
+      "name": "Nesvinga, Praise",
+      "affiliation": "National University of Science and Technology, Bulawayo, Zimbabwe",
+      "orcid": "0009-0003-3518-8963"
+    },
+    {
+      "name": "Jones, Brian",
+      "affiliation": "National University of Science and Technology, Bulawayo, Zimbabwe"
+    },
+    {
+      "name": "Nyambuya, Golden Gadzirayi",
+      "affiliation": "National University of Science and Technology, Bulawayo, Zimbabwe"
+    }
+  ],
+  "keywords": [
+    "flyby anomaly",
+    "atmospheric drag",
+    "NRLMSISE-00",
+    "Galileo",
+    "Juno",
+    "covariance analysis",
+    "selection rules",
+    "Azimuthally Symmetric Theory of Gravitation"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.24695225",
+      "relation": "isSupplementTo",
+      "resource_type": "publication-preprint",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.24694754",
+      "relation": "isReferencedBy",
+      "resource_type": "publication-preprint",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.24695460",
+      "relation": "isReferencedBy",
+      "resource_type": "publication-preprint",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/cerealrose/paper1-astg-flyby-foundation",
+      "relation": "isRelatedTo",
+      "resource_type": "software",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://github.com/cerealrose/paper3-astg-flyby-prediction",
+      "relation": "isRelatedTo",
+      "resource_type": "software",
+      "scheme": "url"
+    }
+  ]
+}

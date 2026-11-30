@@ -14,6 +14,7 @@ Inputs
 Nothing here uses the observed velocity change except the residual itself."""
 import numpy as np
 import astg
+import law
 import drag_model as dm
 from galileo_projected_area import totals, area_cases
 
@@ -90,21 +91,36 @@ def measured_at_perigee():
     return DVINF_MEASURED * f, SIGMA_DVINF * f, ANDERSON_DRAG_INF * f
 
 
-def residual(cases=None):
-    """Section 2.4: residual of the measured change after the drag impulse, and its deviations."""
+DENSITY_ERRORS = (0.0, 0.15, 0.30)
+
+
+def residual(cases=None, density_error=0.15):
+    """Section 2.4 and Table gal: residual of the measured change after the drag impulse and its deviations from the
+    law (with the intrinsic scatter) and from zero.  The uncertainty combines the measurement error, the half-width of
+    Table 2 (read as one standard deviation, or as a uniform range of standard deviation half-width / sqrt 3) and the
+    density error as a fraction of the central impulse."""
     cases = cases or drag_cases()
     meas, s_meas, anderson_drag_p = measured_at_perigee()
-    fl = astg.load_flybys(); fit = astg.anomalous_fit(fl)
-    pred = astg.astg_dvp(fl['Galileo II'], fit['lam']); s_pred = abs(pred) * fit['se'] / fit['lam']
-    res = meas - cases['central']['dv']
+    fl = astg.load_flybys()
+    pred, s_pred = law.predict(fl['Galileo II'])
+    central = cases['central']['dv']
+    res = meas - central
     half = (cases['lower']['dv'] - cases['upper']['dv']) / 2
-    s_res = np.hypot(s_meas, half)
-    return dict(measured=meas, sigma_measured=s_meas, anderson_drag_perigee=anderson_drag_p,
-                residual=res, low=meas - cases['lower']['dv'], high=meas - cases['upper']['dv'], half_width=half,
-                sigma_residual=s_res, astg=pred, sigma_astg=s_pred, dcos=astg.derived(fl['Galileo II'])['dcos'],
-                z_prediction=abs(res - pred) / np.sqrt(s_res**2 + s_pred**2), z_zero=abs(res) / s_res,
-                z_before=abs(meas - pred) / np.hypot(s_meas, s_pred),
-                drag_span=cases['lower']['dv'] - cases['upper']['dv'])
+    out = dict(measured=meas, sigma_measured=s_meas, anderson_drag_perigee=anderson_drag_p, central=central, half_width=half,
+               residual=res, law=pred, sigma_law=s_pred, dcos=astg.derived(fl['Galileo II'])['dcos'],
+               drag_span=cases['lower']['dv'] - cases['upper']['dv'], forward_over_anderson=central / -anderson_drag_p)
+    out['by_density'] = {}
+    for e in DENSITY_ERRORS:
+        s_drag = np.hypot(half, e * abs(central)); s_res = np.hypot(s_meas, s_drag)
+        lo, hi = cases['lower']['dv'] * (1 - e), cases['upper']['dv'] * (1 + e)
+        out['by_density'][e] = dict(sigma_drag=s_drag, sigma_residual=s_res, drag_range=(lo, hi), residual_range=(meas - lo, meas - hi),
+                                    z_law=abs(res - pred) / np.hypot(s_res, s_pred), z_zero=abs(res) / s_res,
+                                    lowest_drag_share=lo / meas)
+    d = out['by_density'][density_error]
+    out.update(sigma_drag=d['sigma_drag'], sigma_residual=d['sigma_residual'], z_law=d['z_law'], z_zero=d['z_zero'])
+    s_uni = np.sqrt(s_meas**2 + half**2 / 3 + (density_error * central)**2)
+    out.update(sigma_uniform=s_uni, z_law_uniform=abs(res - pred) / np.hypot(s_uni, s_pred), z_zero_uniform=abs(res) / s_uni)
+    return out
 
 
 def pointing_sensitivity(g, hs, rho_h, tilt_deg=5.0, n_az=72):
@@ -171,14 +187,19 @@ if __name__ == '__main__':
               f"   alpha over 90% of the drag {c['alpha90'][0]:.1f} to {c['alpha90'][1]:.1f} deg")
     print(f"  5 deg pointing error changes the central impulse by at most {pointing_sensitivity(g, hs, rho_h) * 100:.2f}%")
     r = residual(cases)
-    print(f"\nSection 2.4: residual {r['residual']:+.2f} mm/s (range {r['low']:+.2f} to {r['high']:+.2f}); "
-          f"ASTG prediction {r['astg']:+.3f} +- {r['sigma_astg']:.3f} mm/s (dcos {r['dcos']:+.4f})")
-    print(f"  residual uncertainty sqrt(sigma_meas^2 + half-width^2) = {r['sigma_residual']:.2f} mm/s (half-width {r['half_width']:.2f})")
-    print(f"  deviation from the prediction {r['z_prediction']:.2f} sigma, from zero {r['z_zero']:.2f} sigma; "
-          f"before the drag correction {r['z_before']:.1f} sigma")
+    print(f"\nSection 2.3: with a 15% density error the drag impulse is {r['central']:+.2f} +- {r['sigma_drag']:.2f} mm/s")
+    print(f"Section 2.4: residual {r['residual']:+.2f} +- {r['sigma_residual']:.2f} mm/s; law {r['law']:+.2f} +- {r['sigma_law']:.2f} mm/s "
+          f"(dcos {r['dcos']:+.4f}); {r['z_law']:.1f} sigma from the law and {r['z_zero']:.1f} from zero")
+    print(f"  half-width read as a uniform range: residual +- {r['sigma_uniform']:.2f}, {r['z_law_uniform']:.1f} sigma from the law, "
+          f"{r['z_zero_uniform']:.1f} from zero")
+    print('  Table gal. density error: drag range; residual; residual range; from the law; from zero')
+    for e, d in r['by_density'].items():
+        print(f"    {e * 100:3.0f}%  {d['drag_range'][0]:+.2f} to {d['drag_range'][1]:+.2f}   {r['residual']:+.2f} +- {d['sigma_residual']:.2f}   "
+              f"{d['residual_range'][0]:+.2f} to {d['residual_range'][1]:+.2f}   {d['z_law']:.1f}   {d['z_zero']:.1f}   "
+              f"(lowest drag {d['lowest_drag_share'] * 100:.0f}% of the measured change)")
     print(f"  Anderson et al. (2008) drag of {ANDERSON_DRAG_INF} mm/s at infinity is {r['anderson_drag_perigee']:.2f} mm/s at perigee; "
-          f"forward estimate / theirs = {-cases['central']['dv'] / r['anderson_drag_perigee']:.1f}")
-    print(f"  drag range spans {r['drag_span']:.1f} mm/s against twice the predicted signal, {2 * abs(r['astg']):.2f} mm/s")
+          f"forward estimate / theirs = {r['forward_over_anderson']:.1f}")
+    print(f"  drag range spans {r['drag_span']:.1f} mm/s against twice the predicted signal, {2 * abs(r['law']):.2f} mm/s")
     c = appendix_c(g, hs, rho_h)
     print(f"\nAppendix C: density over all latitudes and local times at {PERIGEE['h']} km: {c['rho_min']:.2e} to {c['rho_max']:.2e} kg/m^3")
     print(f"  density along the arc instead of the vertical: impulse ratio {c['arc_ratio']:.4f} ({(c['arc_ratio'] - 1) * 100:+.1f}%)")
